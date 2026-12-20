@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Megategories</title>
+<link rel="icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--leaf:#439939;--mint:#E8FFE8;--ink:#2b1a45;--sun:#FFD84D;--bg:#F6FFF3;--bad:#D6453D}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:500 1.05rem/1.4 Fredoka,"Comic Sans MS",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+section[hidden]{display:none}
+.logo{display:block;width:100%;max-width:560px;margin:8px auto 0}
+.center{text-align:center}
+.btn{font:inherit;font-weight:700;font-size:1.25rem;padding:.65rem 1.6rem;border-radius:999px;border:4px solid var(--leaf);background:var(--mint);color:var(--ink);box-shadow:0 6px 0 var(--ink);cursor:pointer;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 var(--ink)}
+.btn.sun{background:var(--sun)}
+.btn.small{font-size:1rem;padding:.35rem 1rem;box-shadow:0 4px 0 var(--ink)}
+:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
+.stack{display:flex;flex-direction:column;align-items:center;gap:22px;margin-top:26px}
+.seg{display:flex;gap:8px}
+.seg button{font:inherit;font-weight:600;padding:.3rem 1rem;border-radius:999px;border:3px solid var(--leaf);background:#fff;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--leaf);color:#fff}
+.me{font-weight:600}
+.rules{max-width:460px;font-size:.95rem;opacity:.8}
+.hud{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.timer{font-weight:700;min-width:7.5em;text-align:right}
+.timer.hot{color:var(--bad)}
+.board{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin:14px 0}
+.board .p{font-weight:700;font-size:1.3rem}
+.board .p:last-child{text-align:right}
+.letter{width:96px;height:96px;border-radius:50%;border:6px solid var(--leaf);background:var(--mint);box-shadow:0 7px 0 var(--ink);display:grid;place-items:center;font-size:3.4rem;font-weight:700}
+.row{display:grid;grid-template-columns:7.5em 1fr 1.6em;align-items:center;gap:10px;margin:12px 0;font-weight:600}
+.row input{font:inherit;padding:.6rem .9rem;border:4px solid var(--leaf);border-radius:16px;background:#fff;color:var(--ink);width:100%;min-width:0}
+.row.ok input{background:var(--mint)}
+.row.bad input{border-color:var(--bad)}
+.row i{font-style:normal;font-size:1.3rem}
+.prog{text-align:center;font-weight:600;min-height:1.5em}
+dialog{border:6px solid var(--leaf);border-radius:24px;background:var(--bg);color:var(--ink);font:inherit;padding:20px;width:min(92vw,520px);box-shadow:0 8px 0 var(--ink)}
+dialog::backdrop{background:rgba(43,26,69,.55)}
+table{width:100%;border-collapse:collapse;margin:10px 0}
+th,td{padding:6px 4px;text-align:left;border-bottom:2px solid var(--mint)}
+td:last-child,th:last-child{text-align:right;font-weight:700}
+.field{font:inherit;padding:.6rem .9rem;border:4px solid var(--leaf);border-radius:16px;width:100%;margin:8px 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:.6rem 1.2rem;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+.big{font-size:2rem;font-weight:700;margin:6px 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<img class="logo" src="logo.png" alt="Megategories">
+
+<section id="home">
+  <div class="stack">
+    <div class="me" id="meLine">Connecting…</div>
+    <button class="btn sun" id="bPlay">Play online</button>
+    <div class="center">
+      <button class="btn" id="bBot">Play vs bot</button>
+      <div class="seg" id="diff" style="justify-content:center;margin-top:16px">
+        <button aria-pressed="false" data-d="1">Easy</button>
+        <button aria-pressed="true" data-d="2">Medium</button>
+        <button aria-pressed="false" data-d="3">Hard</button>
+      </div>
+    </div>
+    <button class="btn small" id="bProfile">Profile</button>
+    <p class="rules center">5 rounds. Each round gets a random letter. Fill countries, cities, animals and plants, all starting with it. Answers are checked on Wikipedia. Unique answer: 15 points. Different answers: 10 each. Same answer: 5 each.</p>
+  </div>
+</section>
+
+<section id="queue" hidden>
+  <div class="stack"><div class="big">Looking for an opponent…</div><button class="btn" id="bCancel">Cancel</button></div>
+</section>
+
+<section id="game" hidden>
+  <div class="hud">
+    <button class="btn small" id="bLeave">Leave</button>
+    <div>Round <b id="rn"></b> of 5</div>
+    <div class="timer" id="timer"></div>
+  </div>
+  <div class="board"><div class="p" id="s0"></div><div class="letter" id="letter"></div><div class="p" id="s1"></div></div>
+  <div id="grid"></div>
+  <div class="prog" id="prog"></div>
+</section>
+
+<section id="end" hidden>
+  <div class="stack center">
+    <div class="big" id="endTitle"></div>
+    <div id="endScore"></div>
+    <button class="btn sun" id="bHome">Back to menu</button>
+  </div>
+</section>
+</main>
+
+<dialog id="sum"><div id="sumBody"></div></dialog>
+<dialog id="prof">
+  <div class="big">Profile</div>
+  <label for="uname">Username</label>
+  <input class="field" id="uname" maxlength="16" autocomplete="off">
+  <p>Total wins: <b id="wins"></b></p>
+  <div style="display:flex;gap:12px;justify-content:flex-end">
+    <button class="btn small" id="pClose">Close</button>
+    <button class="btn small sun" id="pSave">Save name</button>
+  </div>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// ====== CONFIG: paste your Supabase project values (Settings > API) ======
+const SB_URL = 'YOUR_SUPABASE_URL';
+const SB_KEY = 'YOUR_SUPABASE_ANON_KEY';
+// =========================================================================
+const sb = supabase.createClient(SB_URL, SB_KEY);
+const CATS = ['Countries', 'Cities', 'Animals', 'Veg, plants & fruit'];
+const LETTERS = 'ABCDEFGHIJKLMNOPRSTUWZ';
+const ROUNDS = 5, COOL = 10, CAP = 90;
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let me = {id: null, name: '', wins: 0}, G = null, R = null, diff = 2;
+
+function show(id){ document.querySelectorAll('main>section').forEach(s => s.hidden = s.id !== id); }
+function toast(t){ const e = $('#toast'); e.textContent = t; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 2600); }
+function meLine(){ $('#meLine').textContent = `${me.name} · ${me.wins} ${me.wins === 1 ? 'win' : 'wins'}`; }
+
+// ---------- account ----------
+async function init(){
+  try {
+    let {data: {session}} = await sb.auth.getSession();
+    if (!session) session = (await sb.auth.signInAnonymously()).data.session;
+    me.id = session.user.id;
+    let {data} = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
+    if (!data) {
+      data = {username: 'Player' + (1000 + Math.floor(Math.random() * 9000)), wins: 0};
+      await sb.from('profiles').insert({id: me.id, username: data.username});
+    }
+    me.name = data.username; me.wins = data.wins; meLine();
+  } catch (e) { $('#meLine').textContent = 'Could not reach Supabase. Check the config in index.html.'; }
+}
+$('#bProfile').onclick = () => { $('#uname').value = me.name; $('#wins').textContent = me.wins; $('#prof').showModal(); };
+$('#pClose').onclick = () => $('#prof').close();
+$('#pSave').onclick = async () => {
+  const n = $('#uname').value.trim();
+  if (n.length < 2) return toast('Username needs at least 2 characters');
+  const {error} = await sb.from('profiles').update({username: n}).eq('id', me.id);
+  if (error) return toast('Could not save the name');
+  me.name = n; meLine(); $('#prof').close(); toast('Username saved');
+};
+document.querySelectorAll('#diff button').forEach(b => b.onclick = () => {
+  diff = +b.dataset.d;
+  document.querySelectorAll('#diff button').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+
+// ---------- Wikipedia validation ----------
+const KW = [
+  /countr|sovereign state|nation|republic|kingdom|federation|emirate/i,
+  /city|town|capital|municipalit|commune|village|metropol|settlement|populated place/i,
+  /animal|mammal|bird|fish|reptile|amphibian|insect|arachnid|crustacean|mollus|species of|genus of|breed|rodent|primate|snake|lizard|carnivor|marsupial|cetacean|shark/i,
+  /plant|fruit|vegetable|tree|flower|herb|shrub|crop|legume|berry|spice|nut|edible|cultivar|cereal|grass|fung/i
+];
+async function check(cat, v, letter){
+  if (!v || v[0].toUpperCase() !== letter) return null;
+  try {
+    const u = 'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=categories|description|pageprops&ppprop=disambiguation&cllimit=max&titles=' + encodeURIComponent(v);
+    const p = Object.values((await (await fetch(u)).json()).query.pages)[0];
+    if (p.missing !== undefined || p.pageprops) return null;
+    const d = p.description || '';
+    if (cat === 2 && /plant|flowering|tree|fung/i.test(d)) return null;
+    const t = d + ' ' + (p.categories || []).map(c => c.title).join(' ');
+    return KW[cat].test(t) ? p.title.toLowerCase() : null;
+  } catch (e) { return null; }
+}
+
+// ---------- bot ----------
+const W = [
+ 'Albania,Argentina,Australia,Austria,Brazil,Belgium,Bolivia,Bulgaria,Canada,Chile,China,Colombia,Croatia,Cuba,Denmark,Ecuador,Egypt,Estonia,Finland,France,Germany,Ghana,Greece,Guatemala,Hungary,Haiti,Iceland,India,Indonesia,Ireland,Italy,Israel,Japan,Jamaica,Jordan,Kenya,Kuwait,Latvia,Lithuania,Libya,Mexico,Morocco,Mongolia,Nepal,Norway,Netherlands,Nigeria,Oman,Pakistan,Peru,Poland,Portugal,Romania,Russia,Rwanda,Spain,Sweden,Switzerland,Serbia,Turkey,Thailand,Tunisia,Uganda,Ukraine,Uruguay,Zambia,Zimbabwe',
+ 'Amsterdam,Athens,Berlin,Barcelona,Budapest,Bangkok,Cairo,Chicago,Copenhagen,Dublin,Delhi,Dubai,Edinburgh,Florence,Frankfurt,Geneva,Gdansk,Hamburg,Helsinki,Istanbul,Jakarta,Jerusalem,Kyoto,Krakow,Lisbon,London,Lima,Madrid,Moscow,Munich,Naples,Nairobi,Oslo,Osaka,Paris,Prague,Porto,Rome,Rotterdam,Seoul,Stockholm,Sydney,Tokyo,Toronto,Turin,Utrecht,Vienna,Venice,Vancouver,Warsaw,Wroclaw,Zurich,Zagreb,Lagos,Ottawa,Riga,Tallinn,Hanoi,Manila,Houston,Marseille,Nice',
+ 'Alpaca,Badger,Bear,Camel,Cat,Dog,Dolphin,Eagle,Elephant,Falcon,Fox,Giraffe,Goat,Hamster,Horse,Hedgehog,Iguana,Impala,Jaguar,Jellyfish,Kangaroo,Koala,Lion,Lynx,Llama,Monkey,Mouse,Newt,Nightingale,Octopus,Otter,Owl,Panda,Penguin,Parrot,Rabbit,Raccoon,Rhinoceros,Shark,Snake,Sheep,Tiger,Turtle,Toad,Uakari,Vulture,Viper,Wolf,Walrus,Whale,Zebra,Zebu',
+ 'Apple,Apricot,Avocado,Banana,Beetroot,Broccoli,Cabbage,Carrot,Cherry,Cucumber,Daisy,Date palm,Dandelion,Eggplant,Elderberry,Fig,Fennel,Garlic,Grape,Ginger,Hazel,Hibiscus,Iris,Ivy,Jasmine,Juniper,Kale,Kiwifruit,Leek,Lemon,Lettuce,Lavender,Mango,Melon,Mint,Nectarine,Oak,Olive,Onion,Orange,Pear,Peach,Potato,Pumpkin,Radish,Rose,Raspberry,Spinach,Strawberry,Sunflower,Tomato,Tulip,Turnip,Vanilla,Violet,Walnut,Watermelon,Willow,Zucchini'
+].map(s => s.split(','));
+
+function botPlan(letter){
+  const k = [2, 3, 4][diff - 1], [lo, hi] = [[18, 45], [10, 28], [5, 16]][diff - 1];
+  const opts = W.map((l, c) => [c, l.filter(w => w[0] === letter)]).filter(x => x[1].length);
+  opts.sort(() => Math.random() - .5);
+  let t = 0;
+  return opts.slice(0, k).map(([c, l]) => {
+    t += (lo + Math.random() * (hi - lo)) / (k > 2 ? 2 : 1.3);
+    const v = l[Math.floor(Math.random() * l.length)];
+    return {c, v, at: t * 1000};
+  });
+}
+
+// ---------- game flow ----------
+function newGame(mode){
+  leave(true);
+  G = {mode, sc: [0, 0], cnt: {}, fin: {}, n: 0, opp: {name: 'Bot'}, over: false};
+  return G;
+}
+$('#bBot').onclick = () => {
+  const g = newGame('bot');
+  g.opp.name = ['Easy', 'Medium', 'Hard'][diff - 1] + ' bot';
+  g.letters = [...LETTERS].sort(() => Math.random() - .5).slice(0, ROUNDS);
+  nextRound();
+};
+
+let cancelQ = false;
+$('#bPlay').onclick = async () => {
+  newGame('pvp'); show('queue'); cancelQ = false;
+  const {data, error} = await sb.rpc('find_match');
+  if (error) { toast('Matchmaking failed. Is the schema installed?'); return show('home'); }
+  let rid = data;
+  for (let i = 0; !rid && !cancelQ && i < 40; i++) {
+    await sleep(1500);
+    rid = (await sb.from('queue').select('room').eq('uid', me.id).maybeSingle()).data?.room;
+  }
+  await sb.from('queue').delete().eq('uid', me.id);
+  if (cancelQ) return;
+  if (!rid) { toast('No opponent found. Try again or play the bot.'); return show('home'); }
+  startPvp(rid);
+};
+$('#bCancel').onclick = () => { cancelQ = true; sb.from('queue').delete().eq('uid', me.id); show('home'); };
+
+function startPvp(rid){
+  const g = G, ch = sb.channel('room:' + rid);
+  g.ch = ch; g.send = p => ch.send({type: 'broadcast', event: 'm', payload: p});
+  ch.on('broadcast', {event: 'm'}, ({payload: p}) => G === g && onMsg(p)).subscribe(s => {
+    if (s === 'SUBSCRIBED') g.hi = setInterval(() => g.send({t: 'hi', id: me.id, name: me.name}), 1000);
+  });
+  show('queue'); $('#queue .big').textContent = 'Opponent found! Connecting…';
+}
+function onMsg(p){
+  if (p.t === 'hi' && !G.started && me.id < p.id) {
+    G.opp = {id: p.id, name: p.name};
+    G.letters = [...LETTERS].sort(() => Math.random() - .5).slice(0, ROUNDS);
+    G.send({t: 'go', letters: G.letters, id: me.id, name: me.name});
+    G.started = true; clearInterval(G.hi); nextRound();
+  } else if (p.t === 'go' && !G.started) {
+    G.opp = {id: p.id, name: p.name}; G.letters = p.letters;
+    G.started = true; clearInterval(G.hi); nextRound();
+  } else if (p.t === 'fill') { G.cnt[p.n] = p.c; if (R && R.n === p.n) oppProgress(); }
+  else if (p.t === 'fin') G.fin[p.n] = p.a;
+  else if (p.t === 'bye' && !G.over) { toast('Your opponent left the game'); leave(); }
+}
+
+function nextRound(){
+  const g = G, n = ++g.n;
+  if (n > ROUNDS) return finish();
+  R = {n, letter: g.letters[n - 1], mine: {}, oppAns: {}, dl: null, cap: Date.now() + CAP * 1000, over: false, sent: false};
+  $('#sum').open && $('#sum').close();
+  show('game'); $('#rn').textContent = n; $('#letter').textContent = R.letter; scoreBoard();
+  $('#grid').innerHTML = CATS.map((c, i) => `<label class="row" id="r${i}"><span>${c}</span><input data-c="${i}" maxlength="40" autocomplete="off" placeholder="${R.letter}…"><i></i></label>`).join('');
+  document.querySelectorAll('#grid input').forEach(inp => inp.onchange = () => submit(+inp.dataset.c));
+  document.querySelector('#grid input').focus();
+  g.cnt[n] = g.cnt[n] || 0; oppProgress();
+  if (g.mode === 'bot') botPlan(R.letter).forEach(b => setTimeout(() => {
+    if (G !== g || R.n !== n || R.over) return;
+    R.oppAns[b.c] = {v: b.v, key: b.v.toLowerCase()}; g.cnt[n] = Object.keys(R.oppAns).length; oppProgress();
+  }, b.at));
+  clearInterval(g.tick); g.tick = setInterval(tick, 250); tick();
+}
+function scoreBoard(){ $('#s0').textContent = `You ${G.sc[0]}`; $('#s1').textContent = `${G.opp.name} ${G.sc[1]}`; }
+function oppProgress(){
+  const c = G.cnt[R.n] || 0;
+  $('#prog').textContent = `${G.opp.name}: ${c} of 4 done`;
+  if (c >= 4) startCd();
+}
+function startCd(){ if (!R.dl && !R.over) R.dl = Date.now() + COOL * 1000; }
+function tick(){
+  if (!R || R.over) return;
+  const now = Date.now(), t = $('#timer');
+  if (R.dl) { const s = Math.ceil((R.dl - now) / 1000); t.textContent = `Finish in ${Math.max(s, 0)}s`; t.className = 'timer hot'; if (s <= 0) endRound(); }
+  else { const s = Math.ceil((R.cap - now) / 1000); t.textContent = `${Math.max(s, 0)}s left`; t.className = 'timer'; if (s <= 0) endRound(); }
+}
+async function submit(c){
+  const row = $('#r' + c), inp = row.querySelector('input'), ico = row.querySelector('i'), v = inp.value.trim(), rr = R;
+  if (!v || rr.mine[c] || rr.over || inp.dataset.busy) return;
+  inp.dataset.busy = 1; ico.textContent = '⏳';
+  const key = await check(c, v, rr.letter);
+  delete inp.dataset.busy;
+  if (R !== rr || rr.sent) return;
+  if (!key) { row.className = 'row bad'; ico.textContent = '✗'; return; }
+  rr.mine[c] = {v, key}; inp.disabled = true; row.className = 'row ok'; ico.textContent = '✓';
+  const n = Object.keys(rr.mine).length;
+  if (G.mode === 'pvp') G.send({t: 'fill', n: rr.n, c: n});
+  if (n === 4) startCd();
+}
+async function endRound(){
+  const g = G, rr = R; if (rr.over) return;
+  rr.over = true; document.querySelectorAll('#grid input').forEach(i => i.disabled = true);
+  await sleep(800); if (G !== g) return;
+  rr.sent = true;
+  if (g.mode === 'pvp') {
+    g.send({t: 'fin', n: rr.n, a: rr.mine});
+    for (let i = 0; i < 40 && !g.fin[rr.n]; i++) { await sleep(200); if (G !== g) return; }
+  }
+  roundScore(g.mode === 'bot' ? rr.oppAns : (g.fin[rr.n] || {}));
+}
+function roundScore(oa){
+  const mine = R.mine; let rows = '', t0 = 0, t1 = 0;
+  CATS.forEach((name, c) => {
+    const a = mine[c], b = oa[c]; let p0 = 0, p1 = 0;
+    if (a && b) { if (a.key === b.key) p0 = p1 = 5; else p0 = p1 = 10; }
+    else if (a) p0 = 15; else if (b) p1 = 15;
+    t0 += p0; t1 += p1;
+    rows += `<tr><td>${name}</td><td>${a ? esc(a.v) : '–'}</td><td>${b ? esc(b.v) : '–'}</td><td>+${p0}</td></tr>`;
+  });
+  G.sc[0] += t0; G.sc[1] += t1; scoreBoard();
+  $('#sumBody').innerHTML = `<div class="big">Round ${R.n}: +${t0} for you, +${t1} for ${esc(G.opp.name)}</div>
+    <table><tr><th>Category</th><th>You</th><th>${esc(G.opp.name)}</th><th>Pts</th></tr>${rows}</table>
+    <div class="center">${R.n < ROUNDS ? 'Next round starting…' : 'Final results next…'}</div>`;
+  $('#sum').showModal();
+  const g = G; setTimeout(() => { if (G === g) nextRound(); }, 7000);
+}
+async function finish(){
+  const [a, b] = G.sc, won = a > b;
+  G.over = true; clearInterval(G.tick);
+  $('#endTitle').textContent = a === b ? "It's a draw!" : won ? 'You win!' : `${G.opp.name} wins`;
+  $('#endScore').textContent = `${a} : ${b}`;
+  show('end');
+  if (won) { me.wins++; meLine(); await sb.from('profiles').update({wins: me.wins}).eq('id', me.id); }
+  if (G.ch) sb.removeChannel(G.ch);
+}
+function leave(silent){
+  if (G) {
+    clearInterval(G.tick); clearInterval(G.hi);
+    if (G.ch) { if (!G.over) G.send({t: 'bye'}); const c = G.ch; setTimeout(() => sb.removeChannel(c), 300); }
+  }
+  G = R = null; $('#sum').open && $('#sum').close();
+  if (!silent) show('home');
+}
+$('#bLeave').onclick = () => confirm('Leave this game?') && leave();
+$('#bHome').onclick = () => leave();
+init();
+</script>
+</body>
+</html>
